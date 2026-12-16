@@ -4,27 +4,39 @@
 \alias{list_datasets}
 \title{List datasets from the MoSPI Microdata Portal}
 \usage{
-list_datasets(api_key, page = NULL, query = NULL)
+list_datasets(api_key = NULL, page = NULL, query = NULL, refresh = FALSE)
 }
 \arguments{
-\item{api_key}{MoSPI API key.}
+\item{api_key}{Optional MoSPI API key. Kept for backward compatibility and
+used only if the public catalog endpoint is not available.}
 
-\item{page}{Page number to get. If `NULL` (default), the function gets all
-the pages.}
+\item{page}{Page number to get. If \code{NULL} (default), the function gets the
+full catalog.}
 
-\item{query}{Text to find in the dataset titles. Upper case and lower case
-letters are equal. The comparison occurs on your computer.}
+\item{query}{Text to find in dataset titles, \code{idno} codes, and collection
+names. Upper case and lower case letters are equal. The comparison occurs
+on your computer.}
+
+\item{refresh}{If \code{TRUE}, fetch the catalog from the portal again instead
+of using the session cache. Default is \code{FALSE}.}
 }
 \value{
-A data frame with the columns `id`, `idno`, `title`, and other
-  columns. `NULL` if the request is not successful.
+A data frame with columns \code{id}, \code{idno}, \code{title}, and other catalog
+metadata. \code{NULL} if the request is not successful.
 }
 \description{
-List datasets from the MoSPI Microdata Portal
+Lists all datasets from the public NADA catalog endpoint.
+No API key is necessary for this endpoint.
+When \code{page} is \code{NULL}, the function fetches the full catalog and keeps it in
+memory for the current R session so later searches are fast.
+Set \code{refresh = TRUE} to fetch the catalog again.
 }
 \examples{
 \dontshow{if (nzchar(Sys.getenv("MOSPI_KEY"))) withAutoprint(\{ # examplesIf}
-page1 <- list_datasets(Sys.getenv("MOSPI_KEY"), page = 1)
-head(page1[, c("idno", "title")])
+datasets <- list_datasets()
+head(datasets[, c("idno", "title")])
+
+plfs <- list_datasets(query = "PLFS")
+head(plfs[, c("idno", "title")])
 \dontshow{\}) # examplesIf}
 }

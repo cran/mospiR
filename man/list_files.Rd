@@ -4,22 +4,25 @@
 \alias{list_files}
 \title{List files available for a dataset}
 \usage{
-list_files(dataset_id, api_key)
+list_files(dataset_id, api_key = NULL)
 }
 \arguments{
-\item{dataset_id}{Dataset `idno`, for example `"DDI-IND-NSO-ASI-2020-21"`.}
+\item{dataset_id}{Dataset \code{idno} (for example \code{"DDI-IND-NSO-ASI-2020-21"})
+or numeric portal \code{id} (for example \code{206}).}
 
-\item{api_key}{MoSPI API key.}
+\item{api_key}{MoSPI API key. If \code{NULL} (default), read from \code{MOSPI_KEY}
+(or \code{MOSPI_API_KEY}) via \code{\link[=mospi_api_key]{mospi_api_key()}}.}
 }
 \value{
-A data frame with the columns `name`, `base64`, `size`, and other
-  columns. `NULL` if the request is not successful.
+A data frame with the columns \code{name}, \code{base64}, \code{size}, and other
+columns. \code{NULL} if the request is not successful.
 }
 \description{
 List files available for a dataset
 }
 \examples{
 \dontshow{if (nzchar(Sys.getenv("MOSPI_KEY"))) withAutoprint(\{ # examplesIf}
-files <- list_files("DDI-IND-NSO-ASI-2020-21", Sys.getenv("MOSPI_KEY"))
+files <- list_files("DDI-IND-NSO-ASI-2020-21")
+files[, c("name", "size")]
 \dontshow{\}) # examplesIf}
 }

@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<codeBook version="2.5" ID="DDI-IND-EXAMPLE-2025" xmlns="ddi:codebook:2_5">
+  <stdyDscr>
+    <citation>
+      <titlStmt>
+        <IDNo>DDI-IND-EXAMPLE-2025</IDNo>
+        <titl>Synthetic Household Survey Example</titl>
+      </titlStmt>
+      <prodStmt>
+        <producer>Example Statistics Office</producer>
+      </prodStmt>
+    </citation>
+    <stdyInfo>
+      <subject>
+        <keyword>Household</keyword>
+        <keyword>Expenditure</keyword>
+      </subject>
+      <abstract>Small synthetic codebook used for offline examples and tests.</abstract>
+    </stdyInfo>
+    <method>
+      <dataColl>
+        <timeMeth>2025-26</timeMeth>
+      </dataColl>
+    </method>
+  </stdyDscr>
+  <fileDscr ID="F1">
+    <fileTxt>
+      <fileName>households.NSDstat</fileName>
+      <fileCont>Household level records</fileCont>
+      <dimensns>
+        <caseQnty>4</caseQnty>
+        <varQnty>4</varQnty>
+        <logRecL>11</logRecL>
+      </dimensns>
+    </fileTxt>
+  </fileDscr>
+  <fileDscr ID="F2">
+    <fileTxt>
+      <fileName>members</fileName>
+      <fileCont>Person level records with widths only</fileCont>
+      <dimensns>
+        <caseQnty>2</caseQnty>
+        <varQnty>3</varQnty>
+      </dimensns>
+    </fileTxt>
+  </fileDscr>
+  <fileDscr ID="F3">
+    <fileTxt>
+      <fileName>notes_only</fileName>
+      <fileCont>File without field widths</fileCont>
+      <dimensns>
+        <caseQnty>0</caseQnty>
+        <varQnty>1</varQnty>
+      </dimensns>
+    </fileTxt>
+  </fileDscr>
+  <dataDscr>
+    <var ID="V1" name="state_code" files="F1" intrvl="discrete">
+      <location StartPos="1" EndPos="2" width="2"/>
+      <labl>State or UT code</labl>
+      <varFormat type="character"/>
+      <catgry>
+        <catValu>07</catValu>
+        <labl>Delhi</labl>
+      </catgry>
+      <catgry>
+        <catValu>27</catValu>
+        <labl>Maharashtra</labl>
+      </catgry>
+    </var>
+    <var ID="V2" name="sector" files="F1" intrvl="discrete">
+      <location StartPos="3" width="1"/>
+      <labl>Sector</labl>
+      <qstn><qstnLit>Rural or urban location of the household</qstnLit></qstn>
+      <varFormat type="numeric"/>
+      <catgry>
+        <catValu>1</catValu>
+        <labl>Rural</labl>
+      </catgry>
+      <catgry>
+        <catValu>2</catValu>
+        <labl>Urban</labl>
+      </catgry>
+    </var>
+    <var ID="V3" name="hh_size" files="F1" intrvl="discrete">
+      <location StartPos="4" EndPos="5"/>
+      <labl>Household size</labl>
+      <varFormat type="numeric"/>
+      <sumStat type="vald">4</sumStat>
+      <sumStat type="min">2</sumStat>
+      <sumStat type="max">6</sumStat>
+      <sumStat type="mean">3.75</sumStat>
+      <sumStat type="stdev">1.71</sumStat>
+      <catgry>
+        <catValu>2</catValu>
+      </catgry>
+      <catgry>
+        <catValu>4</catValu>
+      </catgry>
+    </var>
+    <var ID="V4" name="mpce" files="F1" intrvl="contin" dcml="2">
+      <location StartPos="6" EndPos="11" width="6"/>
+      <labl>Monthly per capita expenditure</labl>
+      <varFormat type="numeric"/>
+    </var>
+    <var ID="V5" name="hh_id" files="F2" intrvl="discrete">
+      <location width="3"/>
+      <labl>Household identifier</labl>
+      <varFormat type="character"/>
+    </var>
+    <var ID="V6" name="age" files="F2" intrvl="contin">
+      <location width="2"/>
+      <labl>Age in completed years</labl>
+      <varFormat type="numeric"/>
+    </var>
+    <var ID="V7" name="activity" files="F2" intrvl="discrete">
+      <location width="2"/>
+      <labl>Usual principal activity</labl>
+      <varFormat type="character"/>
+      <catgry>
+        <catValu>11</catValu>
+        <labl>Self-employed</labl>
+      </catgry>
+      <catgry>
+        <catValu>31</catValu>
+        <labl>Regular wage</labl>
+      </catgry>
+    </var>
+    <var ID="V8" name="remarks" files="F3" intrvl="discrete">
+      <location/>
+      <labl>Free text remarks</labl>
+      <varFormat type="character"/>
+    </var>
+  </dataDscr>
+</codeBook>

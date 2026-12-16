@@ -341,11 +341,12 @@ code > span.er { color: #a61717; background-color: #e3d2d2; }
 
 
 
-<p>The mospiR package downloads survey microdata from the <a href="https://microdata.gov.in">MoSPI Microdata Portal</a>. This portal
-is the data repository of the National Statistics Office (NSO) of India.
-The package uses the NADA API of the portal. The package sends your API
-key, reads all the pages of results, and tries a failed request
-again.</p>
+<p>The mospiR package is an R client and bash CLI for India’s Ministry
+of Statistics and Programme Implementation (MoSPI). It supports both the
+<a href="https://microdata.gov.in">MoSPI Microdata Portal</a>
+(unit-level survey microdata, DDI codebooks, fixed-width parsing, value
+labelling, safe archive extraction, and checksum manifests) and the <a href="https://esankhyiki.mospi.gov.in">eSankhyiki Portal</a> (33+
+aggregate official statistics datasets, with no API key required).</p>
 <div id="installation" class="section level2">
 <h2>Installation</h2>
 <div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="co"># CRAN</span></span>
@@ -356,6 +357,9 @@ again.</p>
 </div>
 <div id="api-key" class="section level2">
 <h2>API key</h2>
+<p>Public metadata endpoints (<code>list_datasets()</code>,
+<code>get_metadata()</code>, and <code>get_ddi()</code>) do not need an
+API key. File listing and downloads need a key from the portal:</p>
 <ol style="list-style-type: decimal">
 <li>Register at <a href="https://microdata.gov.in" class="uri">https://microdata.gov.in</a>.</li>
 <li>Copy your key from <strong>My Profile → API Key</strong>.</li>
@@ -365,70 +369,432 @@ again.</p>
 <ol start="4" style="list-style-type: decimal">
 <li>Run <code>readRenviron(&quot;~/.Renviron&quot;)</code> or start R again.</li>
 </ol>
-<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="fu">library</span>(mospiR)</span>
-<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>api_key <span class="ot">&lt;-</span> <span class="fu">Sys.getenv</span>(<span class="st">&quot;MOSPI_KEY&quot;</span>)</span></code></pre></div>
+<p>Functions read <code>MOSPI_KEY</code> automatically through
+<code>mospi_api_key()</code>. You can also pass <code>api_key</code>
+explicitly.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="fu">library</span>(mospiR)</span></code></pre></div>
 </div>
-<div id="listing-datasets" class="section level2">
-<h2>Listing datasets</h2>
-<p><code>list_datasets()</code> gets all the pages and gives one data
-frame. To find datasets by title, use the <code>query</code> argument.
-The package compares <code>query</code> with the titles on your
-computer. The function ignores the difference between upper case and
-lower case letters.</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>datasets <span class="ot">&lt;-</span> <span class="fu">list_datasets</span>(api_key)</span>
+<div id="listing-datasets-and-study-metadata" class="section level2">
+<h2>Listing datasets and study metadata</h2>
+<p><code>list_datasets()</code> gets the full catalog from the public
+NADA search endpoint and caches it for the current R session. To find
+datasets, use <code>query</code>. The function searches dataset titles,
+<code>idno</code> codes, and collection names on your computer, ignoring
+letter case.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>datasets <span class="ot">&lt;-</span> <span class="fu">list_datasets</span>()</span>
 <span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">&quot;Total datasets:&quot;</span>, <span class="fu">nrow</span>(datasets), <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="fu">head</span>(datasets[, <span class="fu">c</span>(<span class="st">&quot;idno&quot;</span>, <span class="st">&quot;title&quot;</span>)], <span class="dv">6</span>)</span></code></pre></div>
-<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>plfs <span class="ot">&lt;-</span> <span class="fu">list_datasets</span>(api_key, <span class="at">query =</span> <span class="st">&quot;labour force&quot;</span>)</span>
-<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>plfs[, <span class="fu">c</span>(<span class="st">&quot;idno&quot;</span>, <span class="st">&quot;title&quot;</span>)]</span></code></pre></div>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="co">#&gt; Total datasets: 185</span></span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a><span class="fu">head</span>(datasets[, <span class="fu">c</span>(<span class="st">&quot;idno&quot;</span>, <span class="st">&quot;title&quot;</span>)], <span class="dv">6</span>)</span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a><span class="co">#&gt;                              idno</span></span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a><span class="co">#&gt; 1        DDI-IND-NSO-DTES-2025-26</span></span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a><span class="co">#&gt; 2         DDI-IND-NSO-ASI-2024-25</span></span>
+<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a><span class="co">#&gt; 3 DDI-IND-MOSPI-NSSO-DTES-2025-26</span></span>
+<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a><span class="co">#&gt; 4       IND-CSO-ASI-SUMMARY-94-95</span></span>
+<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a><span class="co">#&gt; 5 DDI-IND-MOSPI-NSSO-64-25-2-2011</span></span>
+<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a><span class="co">#&gt; 6         DDI-IND-NSO-IIP-2022-23</span></span>
+<span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a><span class="co">#&gt;                                                                           title</span></span>
+<span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a><span class="co">#&gt; 1                          National Household Travel Survey July 2025–June 2026</span></span>
+<span id="cb4-14"><a href="#cb4-14" tabindex="-1"></a><span class="co">#&gt; 2                                         Annual Survey of Industries 2024-2025</span></span>
+<span id="cb4-15"><a href="#cb4-15" tabindex="-1"></a><span class="co">#&gt; 3 Domestic Tourism Expenditure Survey, NSS 80th round of July 2025 to June 2026</span></span>
+<span id="cb4-16"><a href="#cb4-16" tabindex="-1"></a><span class="co">#&gt; 4                                   Annual Survey of Industries Summary 1994-95</span></span>
+<span id="cb4-17"><a href="#cb4-17" tabindex="-1"></a><span class="co">#&gt; 5                Participation and Expenditure in Education, 2007-08 64th Round</span></span>
+<span id="cb4-18"><a href="#cb4-18" tabindex="-1"></a><span class="co">#&gt; 6                   Index of Industrial Production (IIP) with Base Year 2022–23</span></span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>plfs <span class="ot">&lt;-</span> <span class="fu">list_datasets</span>(<span class="at">query =</span> <span class="st">&quot;PLFS&quot;</span>)</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>plfs[, <span class="fu">c</span>(<span class="st">&quot;idno&quot;</span>, <span class="st">&quot;title&quot;</span>)]</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a><span class="co">#&gt;                                           idno</span></span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a><span class="co">#&gt; 1  DDI-IND-NSO-PLFS-Apr-Jun2025-to-Oct-Dec2025</span></span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a><span class="co">#&gt; 2             DDI-IND-NSO-PLFS-Apr2025-Dec2025</span></span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a><span class="co">#&gt; 3             DDI-IND-NSO-PLFS-Jan2025-Dec2025</span></span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a><span class="co">#&gt; 4                     DDI-IND-NSO-PLFS-2024-24</span></span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a><span class="co">#&gt; 5                     DDI-IND-CSO-PLFS-2019-20</span></span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a><span class="co">#&gt; 6                     DDI-IND-CSO-PLFS-2018-19</span></span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a><span class="co">#&gt; 7                     DDI-IND-CSO-PLFS-2021-22</span></span>
+<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a><span class="co">#&gt; 8                     DDI-IND-CSO-PLFS-2023-24</span></span>
+<span id="cb5-12"><a href="#cb5-12" tabindex="-1"></a><span class="co">#&gt; 9                     DDI-IND-CSO-PLFS-2022-22</span></span>
+<span id="cb5-13"><a href="#cb5-13" tabindex="-1"></a><span class="co">#&gt; 10                    DDI-IND-CSO-PLFS-2022-23</span></span>
+<span id="cb5-14"><a href="#cb5-14" tabindex="-1"></a><span class="co">#&gt; 11                    DDI-IND-CSO-PLFS-2021-21</span></span>
+<span id="cb5-15"><a href="#cb5-15" tabindex="-1"></a><span class="co">#&gt; 12                    DDI-IND-CSO-PLFS-2023-23</span></span>
+<span id="cb5-16"><a href="#cb5-16" tabindex="-1"></a><span class="co">#&gt; 13                    DDI-IND-CSO-PLFS-2020-21</span></span>
+<span id="cb5-17"><a href="#cb5-17" tabindex="-1"></a><span class="co">#&gt; 14                    DDI-IND-CSO-PLFS-2017-18</span></span>
+<span id="cb5-18"><a href="#cb5-18" tabindex="-1"></a><span class="co">#&gt;                                                                                                             title</span></span>
+<span id="cb5-19"><a href="#cb5-19" tabindex="-1"></a><span class="co">#&gt; 1                                           unit-level data of PLFS for quarterly (Apr-June 2025 to Oct-Dec 2025)</span></span>
+<span id="cb5-20"><a href="#cb5-20" tabindex="-1"></a><span class="co">#&gt; 2                                                    unit-level data of PLFS for monthly (April to December 2025)</span></span>
+<span id="cb5-21"><a href="#cb5-21" tabindex="-1"></a><span class="co">#&gt; 3                                              Periodic Labour Force Survey (PLFS),Calendar Year 2025 (Jan-Dec25)</span></span>
+<span id="cb5-22"><a href="#cb5-22" tabindex="-1"></a><span class="co">#&gt; 4  Periodic Labour Force Survey (PLFS), Key Employment Unemployment Indicators for (January 2024 - December 2024)</span></span>
+<span id="cb5-23"><a href="#cb5-23" tabindex="-1"></a><span class="co">#&gt; 5                                                        Periodic Labour Force Survey (PLFS), July 2019-June 2020</span></span>
+<span id="cb5-24"><a href="#cb5-24" tabindex="-1"></a><span class="co">#&gt; 6                                                        Periodic Labour Force Survey (PLFS), July 2018-June 2019</span></span>
+<span id="cb5-25"><a href="#cb5-25" tabindex="-1"></a><span class="co">#&gt; 7                                                        Periodic Labour Force Survey (PLFS), July 2021-June 2022</span></span>
+<span id="cb5-26"><a href="#cb5-26" tabindex="-1"></a><span class="co">#&gt; 8                                                        Periodic Labour Force Survey (PLFS), July 2023-June 2024</span></span>
+<span id="cb5-27"><a href="#cb5-27" tabindex="-1"></a><span class="co">#&gt; 9                                           Periodic Labour Force Survey (PLFS), Calendar Year 2022 (Jan22 Dec22)</span></span>
+<span id="cb5-28"><a href="#cb5-28" tabindex="-1"></a><span class="co">#&gt; 10                                                     Periodic Labour Force Survey (PLFS), July, 2022- June,2023</span></span>
+<span id="cb5-29"><a href="#cb5-29" tabindex="-1"></a><span class="co">#&gt; 11                                          Periodic Labour Force Survey (PLFS), Calendar Year 2021 (Jan21 Dec21)</span></span>
+<span id="cb5-30"><a href="#cb5-30" tabindex="-1"></a><span class="co">#&gt; 12                                          Periodic Labour Force Survey (PLFS), Calendar Year 2023 (Jan23 Dec23)</span></span>
+<span id="cb5-31"><a href="#cb5-31" tabindex="-1"></a><span class="co">#&gt; 13                                     Unit Level Data of Periodic Labour Force Survey (PLFS) July 2020-June 2021</span></span>
+<span id="cb5-32"><a href="#cb5-32" tabindex="-1"></a><span class="co">#&gt; 14                                                       Periodic Labour Force Survey (PLFS), July 2017-June 2018</span></span></code></pre></div>
+<p>Use <code>get_metadata()</code> to inspect a study before downloading
+its files:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">get_metadata</span>(<span class="st">&quot;DDI-IND-CSO-PLFS-2020-21&quot;</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="co">#&gt; ╭────────────────────────────────────────────────────────────────────────────────────────────────╮</span></span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a><span class="co">#&gt; │  &lt;mospi_metadata&gt;  Unit Level Data of Periodic Labour Force Survey (PLFS) July 2020-June 2021  │</span></span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a><span class="co">#&gt; │  DDI-IND-CSO-PLFS-2020-21  (id: 206)                                                           │</span></span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a><span class="co">#&gt; ╰────────────────────────────────────────────────────────────────────────────────────────────────╯</span></span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a><span class="co">#&gt;   Collection  PLFS</span></span>
+<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a><span class="co">#&gt;   Variables   332</span></span>
+<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a><span class="co">#&gt;   Downloads   17,256</span></span>
+<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a><span class="co">#&gt;   Access      public</span></span>
+<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a><span class="co">#&gt;   URL         https://microdata.gov.in/NADA/index.php/catalog/206</span></span></code></pre></div>
 </div>
-<div id="listing-files-in-a-dataset" class="section level2">
-<h2>Listing files in a dataset</h2>
-<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a>files <span class="ot">&lt;-</span> <span class="fu">list_files</span>(<span class="st">&quot;DDI-IND-NSO-ASI-2019-20&quot;</span>, api_key)</span>
-<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>files[, <span class="fu">c</span>(<span class="st">&quot;name&quot;</span>, <span class="st">&quot;size&quot;</span>)]</span></code></pre></div>
-</div>
-<div id="downloading-files" class="section level2">
-<h2>Downloading files</h2>
+<div id="listing-and-downloading-files" class="section level2">
+<h2>Listing and downloading files</h2>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a>files <span class="ot">&lt;-</span> <span class="fu">list_files</span>(<span class="st">&quot;DDI-IND-NSO-ASI-2019-20&quot;</span>)</span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>files[, <span class="fu">c</span>(<span class="st">&quot;name&quot;</span>, <span class="st">&quot;size&quot;</span>)]</span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a><span class="co">#&gt;                                                                                  name</span></span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a><span class="co">#&gt; 1                                                          ASI Instruction Manual.pdf</span></span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a><span class="co">#&gt; 2                                                            ASI Schedule 2019-20.pdf</span></span>
+<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a><span class="co">#&gt; 3                                                            ASI_DATA_2019_20_CSV.zip</span></span>
+<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a><span class="co">#&gt; 4                                                           ASI_DATA_2019_20_JSON.zip</span></span>
+<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a><span class="co">#&gt; 5                                                            ASI_DATA_2019_20_SAS.zip</span></span>
+<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a><span class="co">#&gt; 6                                                           ASI_DATA_2019_20_SPSS.zip</span></span>
+<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a><span class="co">#&gt; 7                                                          ASI_DATA_2019_20_STATA.zip</span></span>
+<span id="cb7-11"><a href="#cb7-11" tabindex="-1"></a><span class="co">#&gt; 8                                                      ASI_Summary_Result_2019_20.pdf</span></span>
+<span id="cb7-12"><a href="#cb7-12" tabindex="-1"></a><span class="co">#&gt; 9                                                            ASI_Volume_I_2019_20.pdf</span></span>
+<span id="cb7-13"><a href="#cb7-13" tabindex="-1"></a><span class="co">#&gt; 10                                                           ASI_Write_Up_2019_20.pdf</span></span>
+<span id="cb7-14"><a href="#cb7-14" tabindex="-1"></a><span class="co">#&gt; 11                                                                     Codelist20.pdf</span></span>
+<span id="cb7-15"><a href="#cb7-15" tabindex="-1"></a><span class="co">#&gt; 12                                                                     Concepts20.pdf</span></span>
+<span id="cb7-16"><a href="#cb7-16" tabindex="-1"></a><span class="co">#&gt; 13                                                        DDI-IND-NSO-ASI-2019-20.xml</span></span>
+<span id="cb7-17"><a href="#cb7-17" tabindex="-1"></a><span class="co">#&gt; 14                                                                        Merge20.pdf</span></span>
+<span id="cb7-18"><a href="#cb7-18" tabindex="-1"></a><span class="co">#&gt; 15                                                                       Nic_2008.pdf</span></span>
+<span id="cb7-19"><a href="#cb7-19" tabindex="-1"></a><span class="co">#&gt; 16                                               Note_Unit-level Data_ASI_2019_20.pdf</span></span>
+<span id="cb7-20"><a href="#cb7-20" tabindex="-1"></a><span class="co">#&gt; 17                                                          NPCMS_Master_2011_Rev.pdf</span></span>
+<span id="cb7-21"><a href="#cb7-21" tabindex="-1"></a><span class="co">#&gt; 18                                                                        struc20.pdf</span></span>
+<span id="cb7-22"><a href="#cb7-22" tabindex="-1"></a><span class="co">#&gt; 19                  Table_1_Annual_Series_For_Principal_Characteristics_2019_2020.xls</span></span>
+<span id="cb7-23"><a href="#cb7-23" tabindex="-1"></a><span class="co">#&gt; 20             Table_2_Principal_Characterstics_by_Major_Industry_Group_2019_2020.xls</span></span>
+<span id="cb7-24"><a href="#cb7-24" tabindex="-1"></a><span class="co">#&gt; 21                     Table_3_Principal_Characterstics_By_Major_States_2019_2020.xls</span></span>
+<span id="cb7-25"><a href="#cb7-25" tabindex="-1"></a><span class="co">#&gt; 22               Table_4_Estimate_of_important_characteristics_by_State_2019_2020.xls</span></span>
+<span id="cb7-26"><a href="#cb7-26" tabindex="-1"></a><span class="co">#&gt; 23 Table_5_Estimate_of_important_characteristics_by_3_digit_of_NIC_2008_2019_2020.xls</span></span>
+<span id="cb7-27"><a href="#cb7-27" tabindex="-1"></a><span class="co">#&gt; 24                     Table_6_Principal_Characteristics_by_Rural_Urban_2019_2020.xls</span></span>
+<span id="cb7-28"><a href="#cb7-28" tabindex="-1"></a><span class="co">#&gt; 25             Table_7_Principal_Characterstics_by_Type_of_Organisation_2019_2020.xls</span></span>
+<span id="cb7-29"><a href="#cb7-29" tabindex="-1"></a><span class="co">#&gt; 26                                                 Tabulation_Programme_ASI_19_20.pdf</span></span>
+<span id="cb7-30"><a href="#cb7-30" tabindex="-1"></a><span class="co">#&gt;         size</span></span>
+<span id="cb7-31"><a href="#cb7-31" tabindex="-1"></a><span class="co">#&gt; 1     2.6 MB</span></span>
+<span id="cb7-32"><a href="#cb7-32" tabindex="-1"></a><span class="co">#&gt; 2  719.91 KB</span></span>
+<span id="cb7-33"><a href="#cb7-33" tabindex="-1"></a><span class="co">#&gt; 3    39.5 MB</span></span>
+<span id="cb7-34"><a href="#cb7-34" tabindex="-1"></a><span class="co">#&gt; 4   46.94 MB</span></span>
+<span id="cb7-35"><a href="#cb7-35" tabindex="-1"></a><span class="co">#&gt; 5   42.52 MB</span></span>
+<span id="cb7-36"><a href="#cb7-36" tabindex="-1"></a><span class="co">#&gt; 6   43.86 MB</span></span>
+<span id="cb7-37"><a href="#cb7-37" tabindex="-1"></a><span class="co">#&gt; 7    41.8 MB</span></span>
+<span id="cb7-38"><a href="#cb7-38" tabindex="-1"></a><span class="co">#&gt; 8    6.65 MB</span></span>
+<span id="cb7-39"><a href="#cb7-39" tabindex="-1"></a><span class="co">#&gt; 9    9.13 MB</span></span>
+<span id="cb7-40"><a href="#cb7-40" tabindex="-1"></a><span class="co">#&gt; 10  84.69 KB</span></span>
+<span id="cb7-41"><a href="#cb7-41" tabindex="-1"></a><span class="co">#&gt; 11  256.8 KB</span></span>
+<span id="cb7-42"><a href="#cb7-42" tabindex="-1"></a><span class="co">#&gt; 12 280.84 KB</span></span>
+<span id="cb7-43"><a href="#cb7-43" tabindex="-1"></a><span class="co">#&gt; 13  78.13 KB</span></span>
+<span id="cb7-44"><a href="#cb7-44" tabindex="-1"></a><span class="co">#&gt; 14 550.46 KB</span></span>
+<span id="cb7-45"><a href="#cb7-45" tabindex="-1"></a><span class="co">#&gt; 15   1.31 MB</span></span>
+<span id="cb7-46"><a href="#cb7-46" tabindex="-1"></a><span class="co">#&gt; 16  10.45 KB</span></span>
+<span id="cb7-47"><a href="#cb7-47" tabindex="-1"></a><span class="co">#&gt; 17   2.53 MB</span></span>
+<span id="cb7-48"><a href="#cb7-48" tabindex="-1"></a><span class="co">#&gt; 18  92.18 KB</span></span>
+<span id="cb7-49"><a href="#cb7-49" tabindex="-1"></a><span class="co">#&gt; 19   41.5 KB</span></span>
+<span id="cb7-50"><a href="#cb7-50" tabindex="-1"></a><span class="co">#&gt; 20     29 KB</span></span>
+<span id="cb7-51"><a href="#cb7-51" tabindex="-1"></a><span class="co">#&gt; 21   28.5 KB</span></span>
+<span id="cb7-52"><a href="#cb7-52" tabindex="-1"></a><span class="co">#&gt; 22     39 KB</span></span>
+<span id="cb7-53"><a href="#cb7-53" tabindex="-1"></a><span class="co">#&gt; 23   52.5 KB</span></span>
+<span id="cb7-54"><a href="#cb7-54" tabindex="-1"></a><span class="co">#&gt; 24     21 KB</span></span>
+<span id="cb7-55"><a href="#cb7-55" tabindex="-1"></a><span class="co">#&gt; 25     23 KB</span></span>
+<span id="cb7-56"><a href="#cb7-56" tabindex="-1"></a><span class="co">#&gt; 26  97.85 KB</span></span></code></pre></div>
 <p><code>download_file()</code> writes one file to
-<code>folder_path</code>. The function gives the local path of the file
-as an invisible value.</p>
-<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a>path <span class="ot">&lt;-</span> <span class="fu">download_file</span>(</span>
-<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>  <span class="at">dataset_id  =</span> <span class="st">&quot;DDI-IND-NSO-ASI-2019-20&quot;</span>,</span>
-<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>  <span class="at">file_name   =</span> <span class="st">&quot;ASI_DATA_2019_20_CSV.zip&quot;</span>,</span>
-<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>  <span class="at">folder_path =</span> <span class="st">&quot;data/asi-2019-20&quot;</span>,</span>
-<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a>  <span class="at">api_key     =</span> api_key</span>
-<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a>)</span></code></pre></div>
-<p><code>download_dataset()</code> downloads all the files in the
-dataset:</p>
-<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a>paths <span class="ot">&lt;-</span> <span class="fu">download_dataset</span>(</span>
+<code>folder_path</code> and returns its path invisibly. By default
+(<code>overwrite = FALSE</code>), it skips files that already exist.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a>path <span class="ot">&lt;-</span> <span class="fu">download_file</span>(</span>
 <span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a>  <span class="at">dataset_id  =</span> <span class="st">&quot;DDI-IND-NSO-ASI-2019-20&quot;</span>,</span>
-<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a>  <span class="at">folder_path =</span> <span class="st">&quot;data/asi-2019-20&quot;</span>,</span>
-<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a>  <span class="at">api_key     =</span> api_key</span>
-<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a>)</span>
-<span id="cb8-6"><a href="#cb8-6" tabindex="-1"></a><span class="fu">length</span>(paths)</span></code></pre></div>
-<p>If the file name is not correct, <code>download_file()</code> shows
-the names of the available files. Give the result of
-<code>list_files()</code> in <code>.files_cache</code>. Then the
-function does not get the file list again.</p>
-<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">download_file</span>(</span>
-<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>  <span class="st">&quot;DDI-IND-NSO-ASI-2019-20&quot;</span>, <span class="st">&quot;nonexistent.csv&quot;</span>,</span>
-<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>  <span class="fu">tempdir</span>(), api_key,</span>
-<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a>  <span class="at">.files_cache =</span> files</span>
-<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a>)</span></code></pre></div>
+<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a>  <span class="at">file_name   =</span> <span class="st">&quot;ASI_DATA_2019_20_CSV.zip&quot;</span>,</span>
+<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a>  <span class="at">folder_path =</span> <span class="st">&quot;data/asi-2019-20&quot;</span></span>
+<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a>)</span></code></pre></div>
+<p><code>download_dataset()</code> downloads all files in a dataset, or
+only those matching <code>pattern</code>. Set
+<code>manifest = TRUE</code> to record MD5 checksums in
+<code>mospi-manifest.csv</code>, then check them later with
+<code>verify_manifest()</code>:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>paths <span class="ot">&lt;-</span> <span class="fu">download_dataset</span>(</span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>  <span class="at">dataset_id  =</span> <span class="st">&quot;DDI-IND-NSO-ASI-2019-20&quot;</span>,</span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>  <span class="at">folder_path =</span> <span class="st">&quot;data/asi-2019-20&quot;</span>,</span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a>  <span class="at">pattern     =</span> <span class="st">&quot;</span><span class="sc">\\</span><span class="st">.zip$&quot;</span>,</span>
+<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a>  <span class="at">manifest    =</span> <span class="cn">TRUE</span></span>
+<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a>)</span>
+<span id="cb9-7"><a href="#cb9-7" tabindex="-1"></a><span class="fu">verify_manifest</span>(<span class="st">&quot;data/asi-2019-20&quot;</span>)</span></code></pre></div>
+<p>If a file name is not in the dataset, <code>download_file()</code>
+shows the available file names. Pass the result of
+<code>list_files()</code> in <code>.files_cache</code> to avoid repeated
+API calls:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">download_file</span>(</span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a>  <span class="st">&quot;DDI-IND-NSO-ASI-2019-20&quot;</span>, <span class="st">&quot;nonexistent.csv&quot;</span>,</span>
+<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a>  <span class="fu">tempdir</span>(),</span>
+<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a>  <span class="at">.files_cache =</span> files</span>
+<span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a>)</span>
+<span id="cb10-6"><a href="#cb10-6" tabindex="-1"></a><span class="co">#&gt; File &#39;nonexistent.csv&#39; is not in dataset &#39;DDI-IND-NSO-ASI-2019-20&#39;.</span></span>
+<span id="cb10-7"><a href="#cb10-7" tabindex="-1"></a><span class="co">#&gt; Available files: ASI Instruction Manual.pdf, ASI Schedule 2019-20.pdf, ASI_DATA_2019_20_CSV.zip, ASI_DATA_2019_20_JSON.zip, ASI_DATA_2019_20_SAS.zip, ASI_DATA_2019_20_SPSS.zip, ASI_DATA_2019_20_STATA.zip, ASI_Summary_Result_2019_20.pdf, ASI_Volume_I_2019_20.pdf, ASI_Write_Up_2019_20.pdf, Codelist20.pdf, Concepts20.pdf, DDI-IND-NSO-ASI-2019-20.xml, Merge20.pdf, Nic_2008.pdf, Note_Unit-level Data_ASI_2019_20.pdf, NPCMS_Master_2011_Rev.pdf, struc20.pdf, Table_1_Annual_Series_For_Principal_Characteristics_2019_2020.xls, Table_2_Principal_Characterstics_by_Major_Industry_Group_2019_2020.xls, Table_3_Principal_Characterstics_By_Major_States_2019_2020.xls, Table_4_Estimate_of_important_characteristics_by_State_2019_2020.xls, Table_5_Estimate_of_important_characteristics_by_3_digit_of_NIC_2008_2019_2020.xls, Table_6_Principal_Characteristics_by_Rural_Urban_2019_2020.xls, Table_7_Principal_Characterstics_by_Type_of_Organisation_2019_2020.xls, Tabulation_Programme_ASI_19_20.pdf</span></span></code></pre></div>
+</div>
+<div id="codebooks-fixed-width-files-and-labels" class="section level2">
+<h2>Codebooks, fixed-width files, and labels</h2>
+<p>Install <code>xml2</code> to parse DDI codebooks from the portal
+(<code>get_ddi()</code>) or from disk (<code>read_ddi()</code>). The
+package ships a small synthetic DDI codebook and fixed-width file for
+offline demonstrations:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="fu">library</span>(mospiR)</span>
+<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a>xml_path <span class="ot">&lt;-</span> <span class="fu">system.file</span>(<span class="st">&quot;extdata&quot;</span>, <span class="st">&quot;sample-ddi.xml&quot;</span>, <span class="at">package =</span> <span class="st">&quot;mospiR&quot;</span>)</span>
+<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a>txt_path <span class="ot">&lt;-</span> <span class="fu">system.file</span>(<span class="st">&quot;extdata&quot;</span>, <span class="st">&quot;sample-microdata.txt&quot;</span>, <span class="at">package =</span> <span class="st">&quot;mospiR&quot;</span>)</span>
+<span id="cb11-4"><a href="#cb11-4" tabindex="-1"></a></span>
+<span id="cb11-5"><a href="#cb11-5" tabindex="-1"></a>ddi <span class="ot">&lt;-</span> <span class="fu">read_ddi</span>(xml_path)</span>
+<span id="cb11-6"><a href="#cb11-6" tabindex="-1"></a>ddi</span>
+<span id="cb11-7"><a href="#cb11-7" tabindex="-1"></a><span class="co">#&gt; ╭─────────────────────────────────────────────────────────────────────╮</span></span>
+<span id="cb11-8"><a href="#cb11-8" tabindex="-1"></a><span class="co">#&gt; │  &lt;mospi_ddi&gt; Synthetic Household Survey Example                     │</span></span>
+<span id="cb11-9"><a href="#cb11-9" tabindex="-1"></a><span class="co">#&gt; │  DDI-IND-EXAMPLE-2025   3 files  •  8 variables  •  6 value labels  │</span></span>
+<span id="cb11-10"><a href="#cb11-10" tabindex="-1"></a><span class="co">#&gt; ╰─────────────────────────────────────────────────────────────────────╯</span></span>
+<span id="cb11-11"><a href="#cb11-11" tabindex="-1"></a><span class="co">#&gt; ╭─────────┬────────────┬───────┬───────────┬─────────────────╮</span></span>
+<span id="cb11-12"><a href="#cb11-12" tabindex="-1"></a><span class="co">#&gt; │ file_id │ name       │ cases │ variables │ position_source │</span></span>
+<span id="cb11-13"><a href="#cb11-13" tabindex="-1"></a><span class="co">#&gt; ├─────────┼────────────┼───────┼───────────┼─────────────────┤</span></span>
+<span id="cb11-14"><a href="#cb11-14" tabindex="-1"></a><span class="co">#&gt; │ F1      │ households │     4 │         4 │ explicit        │</span></span>
+<span id="cb11-15"><a href="#cb11-15" tabindex="-1"></a><span class="co">#&gt; │ F2      │ members    │     2 │         3 │ width           │</span></span>
+<span id="cb11-16"><a href="#cb11-16" tabindex="-1"></a><span class="co">#&gt; │ F3      │ notes_only │     0 │         1 │ none            │</span></span>
+<span id="cb11-17"><a href="#cb11-17" tabindex="-1"></a><span class="co">#&gt; ╰─────────┴────────────┴───────┴───────────┴─────────────────╯</span></span>
+<span id="cb11-18"><a href="#cb11-18" tabindex="-1"></a></span>
+<span id="cb11-19"><a href="#cb11-19" tabindex="-1"></a><span class="co"># Search variables by label, question text, or value labels</span></span>
+<span id="cb11-20"><a href="#cb11-20" tabindex="-1"></a><span class="fu">find_variables</span>(ddi, <span class="st">&quot;expenditure&quot;</span>)[, <span class="fu">c</span>(<span class="st">&quot;file&quot;</span>, <span class="st">&quot;name&quot;</span>, <span class="st">&quot;label&quot;</span>)]</span>
+<span id="cb11-21"><a href="#cb11-21" tabindex="-1"></a><span class="co">#&gt;         file name                          label</span></span>
+<span id="cb11-22"><a href="#cb11-22" tabindex="-1"></a><span class="co">#&gt; 1 households mpce Monthly per capita expenditure</span></span>
+<span id="cb11-23"><a href="#cb11-23" tabindex="-1"></a><span class="fu">find_variables</span>(ddi, <span class="st">&quot;maharashtra&quot;</span>, <span class="at">in_values =</span> <span class="cn">TRUE</span>)[, <span class="fu">c</span>(<span class="st">&quot;file&quot;</span>, <span class="st">&quot;name&quot;</span>, <span class="st">&quot;label&quot;</span>)]</span>
+<span id="cb11-24"><a href="#cb11-24" tabindex="-1"></a><span class="co">#&gt;         file       name            label</span></span>
+<span id="cb11-25"><a href="#cb11-25" tabindex="-1"></a><span class="co">#&gt; 1 households state_code State or UT code</span></span>
+<span id="cb11-26"><a href="#cb11-26" tabindex="-1"></a></span>
+<span id="cb11-27"><a href="#cb11-27" tabindex="-1"></a><span class="co"># Read fixed-width data and apply variable + value labels</span></span>
+<span id="cb11-28"><a href="#cb11-28" tabindex="-1"></a>df <span class="ot">&lt;-</span> <span class="fu">read_microdata</span>(txt_path, <span class="at">ddi =</span> ddi, <span class="at">file =</span> <span class="st">&quot;households&quot;</span>, <span class="at">apply_decimals =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb11-29"><a href="#cb11-29" tabindex="-1"></a>labelled <span class="ot">&lt;-</span> <span class="fu">apply_labels</span>(df, <span class="at">ddi =</span> ddi, <span class="at">file =</span> <span class="st">&quot;households&quot;</span>)</span>
+<span id="cb11-30"><a href="#cb11-30" tabindex="-1"></a>labelled</span>
+<span id="cb11-31"><a href="#cb11-31" tabindex="-1"></a><span class="co">#&gt;    state_code sector hh_size   mpce</span></span>
+<span id="cb11-32"><a href="#cb11-32" tabindex="-1"></a><span class="co">#&gt; 1       Delhi  Rural       4 125.50</span></span>
+<span id="cb11-33"><a href="#cb11-33" tabindex="-1"></a><span class="co">#&gt; 2 Maharashtra  Urban       6 240.75</span></span>
+<span id="cb11-34"><a href="#cb11-34" tabindex="-1"></a><span class="co">#&gt; 3       Delhi      9       2  85.25</span></span>
+<span id="cb11-35"><a href="#cb11-35" tabindex="-1"></a><span class="co">#&gt; 4 Maharashtra   &lt;NA&gt;       3     NA</span></span>
+<span id="cb11-36"><a href="#cb11-36" tabindex="-1"></a></span>
+<span id="cb11-37"><a href="#cb11-37" tabindex="-1"></a><span class="co"># Export to CSV, Parquet, or DuckDB</span></span>
+<span id="cb11-38"><a href="#cb11-38" tabindex="-1"></a>csv_out <span class="ot">&lt;-</span> <span class="fu">export_data</span>(labelled, <span class="fu">tempfile</span>(<span class="at">fileext =</span> <span class="st">&quot;.csv&quot;</span>))</span>
+<span id="cb11-39"><a href="#cb11-39" tabindex="-1"></a><span class="fu">file.exists</span>(csv_out)</span>
+<span id="cb11-40"><a href="#cb11-40" tabindex="-1"></a><span class="co">#&gt; [1] TRUE</span></span>
+<span id="cb11-41"><a href="#cb11-41" tabindex="-1"></a><span class="fu">unlink</span>(csv_out)</span></code></pre></div>
+<p>If <code>nanoparquet</code> (or <code>arrow</code>) or
+<code>duckdb</code> + <code>DBI</code> are installed, you can write
+Parquet files and DuckDB tables directly from
+<code>export_data()</code>, <code>read_microdata()</code>,
+<code>apply_labels()</code>, or <code>esankhyiki_data()</code>:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a><span class="co"># Export labelled microdata to Parquet</span></span>
+<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a><span class="fu">apply_labels</span>(df, <span class="at">ddi =</span> ddi, <span class="at">file =</span> <span class="st">&quot;households&quot;</span>, <span class="at">output =</span> <span class="st">&quot;households.parquet&quot;</span>)</span>
+<span id="cb12-3"><a href="#cb12-3" tabindex="-1"></a></span>
+<span id="cb12-4"><a href="#cb12-4" tabindex="-1"></a><span class="co"># Store multiple tables in one DuckDB database</span></span>
+<span id="cb12-5"><a href="#cb12-5" tabindex="-1"></a><span class="fu">export_data</span>(labelled, <span class="st">&quot;mospi.duckdb&quot;</span>, <span class="at">table =</span> <span class="st">&quot;households&quot;</span>)</span>
+<span id="cb12-6"><a href="#cb12-6" tabindex="-1"></a><span class="fu">esankhyiki_data</span>(</span>
+<span id="cb12-7"><a href="#cb12-7" tabindex="-1"></a>  <span class="st">&quot;CPI&quot;</span>,</span>
+<span id="cb12-8"><a href="#cb12-8" tabindex="-1"></a>  <span class="at">base_year =</span> <span class="st">&quot;2012&quot;</span>, <span class="at">series =</span> <span class="st">&quot;Current&quot;</span>, <span class="at">year =</span> <span class="st">&quot;2025&quot;</span>, <span class="at">state_code =</span> <span class="st">&quot;99&quot;</span>,</span>
+<span id="cb12-9"><a href="#cb12-9" tabindex="-1"></a>  <span class="at">output =</span> <span class="st">&quot;mospi.duckdb&quot;</span>, <span class="at">table =</span> <span class="st">&quot;cpi_2025&quot;</span></span>
+<span id="cb12-10"><a href="#cb12-10" tabindex="-1"></a>)</span></code></pre></div>
 </div>
 <div id="hces-rounds" class="section level2">
 <h2>HCES rounds</h2>
-<p>The portal has all the rounds of the Household Consumer Expenditure
-Survey (HCES). To get all the rounds, do these steps:</p>
-<ol style="list-style-type: decimal">
-<li>Find the HCES datasets by title.</li>
-<li>Download each dataset in a loop.</li>
-</ol>
-<div class="sourceCode" id="cb10"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a>hces_all <span class="ot">&lt;-</span> <span class="fu">list_datasets</span>(api_key, <span class="at">query =</span> <span class="st">&quot;consumer expenditure&quot;</span>)</span>
-<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">&quot;Matching datasets:&quot;</span>, <span class="fu">nrow</span>(hces_all), <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a>hces_all[, <span class="fu">c</span>(<span class="st">&quot;idno&quot;</span>, <span class="st">&quot;title&quot;</span>)]</span></code></pre></div>
-<div class="sourceCode" id="cb11"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="cf">for</span> (id <span class="cf">in</span> hces_all<span class="sc">$</span>idno) {</span>
-<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a>  <span class="fu">download_dataset</span>(id, <span class="fu">file.path</span>(<span class="st">&quot;data&quot;</span>, <span class="st">&quot;hces&quot;</span>, id), api_key)</span>
-<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a>}</span></code></pre></div>
+<p>The portal contains multiple rounds of the Household Consumer
+Expenditure Survey (HCES). Find them with
+<code>query = &quot;consumer expenditure&quot;</code> and download each round in a
+loop:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a>hces_all <span class="ot">&lt;-</span> <span class="fu">list_datasets</span>(<span class="at">query =</span> <span class="st">&quot;consumer expenditure&quot;</span>)</span>
+<span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">&quot;Matching datasets:&quot;</span>, <span class="fu">nrow</span>(hces_all), <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a><span class="co">#&gt; Matching datasets: 26</span></span>
+<span id="cb13-4"><a href="#cb13-4" tabindex="-1"></a>hces_all[, <span class="fu">c</span>(<span class="st">&quot;idno&quot;</span>, <span class="st">&quot;title&quot;</span>)]</span>
+<span id="cb13-5"><a href="#cb13-5" tabindex="-1"></a><span class="co">#&gt;                                                 idno</span></span>
+<span id="cb13-6"><a href="#cb13-6" tabindex="-1"></a><span class="co">#&gt; 1  DDI-IND-MOSPI-NSSO-68Rnd-Sch2.0-July2011-June2012</span></span>
+<span id="cb13-7"><a href="#cb13-7" tabindex="-1"></a><span class="co">#&gt; 2                     DDI-IND-NSSO-66-SCHEDULE-1.0T2</span></span>
+<span id="cb13-8"><a href="#cb13-8" tabindex="-1"></a><span class="co">#&gt; 3                     DDI-IND-NSSO-66-SCHEDULE-1.0T1</span></span>
+<span id="cb13-9"><a href="#cb13-9" tabindex="-1"></a><span class="co">#&gt; 4                              IND-NSSO-HCES-2007-v1</span></span>
+<span id="cb13-10"><a href="#cb13-10" tabindex="-1"></a><span class="co">#&gt; 5            DDI-IND-MOSPI-NSSO-63Rnd-Sch1.0-2006-07</span></span>
+<span id="cb13-11"><a href="#cb13-11" tabindex="-1"></a><span class="co">#&gt; 6            DDI-IND-MOSPI-NSSO-62Rnd-Sch1.0-2005-06</span></span>
+<span id="cb13-12"><a href="#cb13-12" tabindex="-1"></a><span class="co">#&gt; 7    DDI-IND-MOSPI-NSSO-61Rnd-Sch1-July2004-June2005</span></span>
+<span id="cb13-13"><a href="#cb13-13" tabindex="-1"></a><span class="co">#&gt; 8         DDI-IND-MOSPI-NSSO-60Rnd-Sch1-Jan-June2004</span></span>
+<span id="cb13-14"><a href="#cb13-14" tabindex="-1"></a><span class="co">#&gt; 9               DDI-IND-MOSPI-NSSO-59Rnd-Sch1.0-2003</span></span>
+<span id="cb13-15"><a href="#cb13-15" tabindex="-1"></a><span class="co">#&gt; 10              DDI-IND-MOSPI-NSSO-58Rnd-Sch1.0-2002</span></span>
+<span id="cb13-16"><a href="#cb13-16" tabindex="-1"></a><span class="co">#&gt; 11              DDI-IND-MOSPI-NSSO-57Rnd-Sch1.0-2001</span></span>
+<span id="cb13-17"><a href="#cb13-17" tabindex="-1"></a><span class="co">#&gt; 12   DDI-IND-MOSPI-NSSO-56Rnd-Sch1-July2000-June2001</span></span>
+<span id="cb13-18"><a href="#cb13-18" tabindex="-1"></a><span class="co">#&gt; 13   DDI-IND-MOSPI-NSSO-55Rnd-Sch1-July1999-June2000</span></span>
+<span id="cb13-19"><a href="#cb13-19" tabindex="-1"></a><span class="co">#&gt; 14              DDI-IND-MOSPI-NSSO-54Rnd-Sch1.0-1998</span></span>
+<span id="cb13-20"><a href="#cb13-20" tabindex="-1"></a><span class="co">#&gt; 15              DDI-IND-MOSPI-NSSO-53Rnd-Sch1.0-1997</span></span>
+<span id="cb13-21"><a href="#cb13-21" tabindex="-1"></a><span class="co">#&gt; 16              DDI-IND-MOSPI-NSSO-52Rnd-Sch1.0-1995</span></span>
+<span id="cb13-22"><a href="#cb13-22" tabindex="-1"></a><span class="co">#&gt; 17              DDI-IND-MOSPI-NSSO-51Rnd-Sch1.0-1994</span></span>
+<span id="cb13-23"><a href="#cb13-23" tabindex="-1"></a><span class="co">#&gt; 18           DDI-IND-MOSPI-NSSO-50Rnd-Sch1.0-1993-94</span></span>
+<span id="cb13-24"><a href="#cb13-24" tabindex="-1"></a><span class="co">#&gt; 19              DDI-IND-MOSPI-NSSO-49Rnd-Sch1.0-1993</span></span>
+<span id="cb13-25"><a href="#cb13-25" tabindex="-1"></a><span class="co">#&gt; 20              DDI-IND-MOSPI-NSSO-48Rnd-Sch1.0-1992</span></span>
+<span id="cb13-26"><a href="#cb13-26" tabindex="-1"></a><span class="co">#&gt; 21              DDI-IND-MOSPI-NSSO-47Rnd-Sch1.0-1991</span></span>
+<span id="cb13-27"><a href="#cb13-27" tabindex="-1"></a><span class="co">#&gt; 22              DDI-IND-MOSPI-NSSO-46Rnd-Sch1.0-1990</span></span>
+<span id="cb13-28"><a href="#cb13-28" tabindex="-1"></a><span class="co">#&gt; 23              DDI-IND-MOSPI-NSSO-45Rnd-Sch1.0-1989</span></span>
+<span id="cb13-29"><a href="#cb13-29" tabindex="-1"></a><span class="co">#&gt; 24              DDI-IND-MOSPI-NSSO-43Rnd-Sch1.0-1987</span></span>
+<span id="cb13-30"><a href="#cb13-30" tabindex="-1"></a><span class="co">#&gt; 25              DDI-IND-MOSPI-NSSO-38Rnd-Sch1.0-1983</span></span>
+<span id="cb13-31"><a href="#cb13-31" tabindex="-1"></a><span class="co">#&gt; 26 DDI-IND-MOSPI-NSSO-68Rnd-Sch1.0-July2011-June2012</span></span>
+<span id="cb13-32"><a href="#cb13-32" tabindex="-1"></a><span class="co">#&gt;                                                                                   title</span></span>
+<span id="cb13-33"><a href="#cb13-33" tabindex="-1"></a><span class="co">#&gt; 1  Household Consumer Expenditure, NSS 68th Round Sch1.0 Type 2 : July 2011 - June 2012</span></span>
+<span id="cb13-34"><a href="#cb13-34" tabindex="-1"></a><span class="co">#&gt; 2                                 Household Consumer Expenditure, July 2009 - June 2010</span></span>
+<span id="cb13-35"><a href="#cb13-35" tabindex="-1"></a><span class="co">#&gt; 3                         Household Consumer Expenditure  Type-1, July 2009 - June 2010</span></span>
+<span id="cb13-36"><a href="#cb13-36" tabindex="-1"></a><span class="co">#&gt; 4                            Household Consumer Expenditure Survey, July 2007-June 2008</span></span>
+<span id="cb13-37"><a href="#cb13-37" tabindex="-1"></a><span class="co">#&gt; 5                Household Consumer Expenditure, NSS 63rd Round : July 2006 - June 2007</span></span>
+<span id="cb13-38"><a href="#cb13-38" tabindex="-1"></a><span class="co">#&gt; 6                                 Household Consumer Expenditure, July 2005 - June 2006</span></span>
+<span id="cb13-39"><a href="#cb13-39" tabindex="-1"></a><span class="co">#&gt; 7                                Household Consumer Expenditure,  July 2004 - June 2005</span></span>
+<span id="cb13-40"><a href="#cb13-40" tabindex="-1"></a><span class="co">#&gt; 8                                       Household Consumer Expenditure, Jan - June 2004</span></span>
+<span id="cb13-41"><a href="#cb13-41" tabindex="-1"></a><span class="co">#&gt; 9                                   Household Consumer Expenditure, Jan 2003 - Dec 2003</span></span>
+<span id="cb13-42"><a href="#cb13-42" tabindex="-1"></a><span class="co">#&gt; 10                                Household Consumer Expenditure,  July 2002 - Dec 2002</span></span>
+<span id="cb13-43"><a href="#cb13-43" tabindex="-1"></a><span class="co">#&gt; 11               Household Consumer Expenditure, NSS 57th Round : July 2001 - June 2002</span></span>
+<span id="cb13-44"><a href="#cb13-44" tabindex="-1"></a><span class="co">#&gt; 12                                Household Consumer Expenditure, July 2000 - June 2001</span></span>
+<span id="cb13-45"><a href="#cb13-45" tabindex="-1"></a><span class="co">#&gt; 13                               Household Consumer Expenditure,  July 1999 - June 2000</span></span>
+<span id="cb13-46"><a href="#cb13-46" tabindex="-1"></a><span class="co">#&gt; 14                                      Household Consumer Expenditure, Jan - June 1998</span></span>
+<span id="cb13-47"><a href="#cb13-47" tabindex="-1"></a><span class="co">#&gt; 15                                       Household Consumer Expenditure, Jan - Dec 1997</span></span>
+<span id="cb13-48"><a href="#cb13-48" tabindex="-1"></a><span class="co">#&gt; 16                                Household Consumer Expenditure, July 1995 - June 1996</span></span>
+<span id="cb13-49"><a href="#cb13-49" tabindex="-1"></a><span class="co">#&gt; 17                                 Household Consumer Expenditure,July 1994 - June 1995</span></span>
+<span id="cb13-50"><a href="#cb13-50" tabindex="-1"></a><span class="co">#&gt; 18                                Household Consumer Expenditure, July 1993 - June 1994</span></span>
+<span id="cb13-51"><a href="#cb13-51" tabindex="-1"></a><span class="co">#&gt; 19                                      Household Consumer Expenditure, Jan - June 1993</span></span>
+<span id="cb13-52"><a href="#cb13-52" tabindex="-1"></a><span class="co">#&gt; 20                                       Household Consumer Expenditure, Jan - Dec 1992</span></span>
+<span id="cb13-53"><a href="#cb13-53" tabindex="-1"></a><span class="co">#&gt; 21                                     Household Consumer Expenditure,  July - Dec 1991</span></span>
+<span id="cb13-54"><a href="#cb13-54" tabindex="-1"></a><span class="co">#&gt; 22                                  Household Consumer Expenditure, July 1990 - Jun1991</span></span>
+<span id="cb13-55"><a href="#cb13-55" tabindex="-1"></a><span class="co">#&gt; 23                               Household Consumer Expenditure,  July 1989 - June 1990</span></span>
+<span id="cb13-56"><a href="#cb13-56" tabindex="-1"></a><span class="co">#&gt; 24                Household Consumer Expenditure, NSS 43rd Round :July 1987 - June 1988</span></span>
+<span id="cb13-57"><a href="#cb13-57" tabindex="-1"></a><span class="co">#&gt; 25                               Household Consumer Expenditure, January-December, 1983</span></span>
+<span id="cb13-58"><a href="#cb13-58" tabindex="-1"></a><span class="co">#&gt; 26                       Household Consumer Expenditure, Type 1 : July 2011 - June 2012</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a><span class="cf">for</span> (id <span class="cf">in</span> hces_all<span class="sc">$</span>idno) {</span>
+<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a>  <span class="fu">download_dataset</span>(id, <span class="fu">file.path</span>(<span class="st">&quot;data&quot;</span>, <span class="st">&quot;hces&quot;</span>, id), <span class="at">manifest =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a>}</span></code></pre></div>
+<p>For a complete worked example that reproduces published NSS Report
+No. 523 MPCE figures from unit-level HCES data, see the <a href="https://mospir.saketlab.org/articles/hces-mpce.html">Reproduce a
+published HCES estimate</a> article.</p>
+</div>
+<div id="esankhyiki-aggregate-statistics" class="section level2">
+<h2>eSankhyiki aggregate statistics</h2>
+<p>You can also query published macro, labour, price, industrial, and
+social indicators from <a href="https://esankhyiki.mospi.gov.in" class="uri">https://esankhyiki.mospi.gov.in</a> without an API key:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a><span class="fu">esankhyiki_datasets</span>(<span class="at">query =</span> <span class="st">&quot;CPI&quot;</span>)</span>
+<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a><span class="fu">esankhyiki_indicators</span>(<span class="st">&quot;CPI&quot;</span>)</span>
+<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a><span class="fu">esankhyiki_filters</span>(<span class="st">&quot;PLFS&quot;</span>, <span class="at">indicator_code =</span> <span class="dv">1</span>, <span class="at">frequency_code =</span> <span class="dv">1</span>)</span>
+<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a><span class="fu">esankhyiki_data</span>(</span>
+<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a>  <span class="st">&quot;CPI&quot;</span>,</span>
+<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a>  <span class="at">base_year =</span> <span class="st">&quot;2012&quot;</span>, <span class="at">series =</span> <span class="st">&quot;Current&quot;</span>,</span>
+<span id="cb15-7"><a href="#cb15-7" tabindex="-1"></a>  <span class="at">year =</span> <span class="st">&quot;2025&quot;</span>, <span class="at">state_code =</span> <span class="st">&quot;99&quot;</span>,</span>
+<span id="cb15-8"><a href="#cb15-8" tabindex="-1"></a>  <span class="at">limit =</span> <span class="dv">20</span></span>
+<span id="cb15-9"><a href="#cb15-9" tabindex="-1"></a>)</span></code></pre></div>
+<p>For a full guide to querying CPI inflation, PLFS labour force
+participation rates, and Parquet or DuckDB export, see the <a href="https://mospir.saketlab.org/articles/esankhyiki.html">Query Indian
+macro and social statistics from eSankhyiki</a> article.</p>
+</div>
+<div id="command-line-interface-cli" class="section level2">
+<h2>Command-line interface (CLI)</h2>
+<p>You can run every microdata and eSankhyiki operation directly from a
+bash or zsh terminal without opening R or RStudio. See the <a href="https://mospir.saketlab.org/articles/cli.html">Use mospiR from the
+command line (CLI)</a> article for live terminal examples, shell tab
+completion, out-of-core <code>--stream</code> exports, and the complete
+command reference.</p>
+<div id="install-the-mospi-command" class="section level3">
+<h3>Install the <code>mospi</code> command</h3>
+<p>Run <code>install_cli()</code> once in R to link <code>mospi</code>
+into <code>~/.local/bin</code> on macOS/Linux (or create a
+<code>mospi.cmd</code> wrapper on Windows):</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a>mospiR<span class="sc">::</span><span class="fu">install_cli</span>()</span></code></pre></div>
+<p>Or link the executable returned by <code>mospi_cli_path()</code>
+manually in bash/zsh:</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb17-1"><a href="#cb17-1" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> ~/.local/bin</span>
+<span id="cb17-2"><a href="#cb17-2" tabindex="-1"></a><span class="fu">ln</span> <span class="at">-sf</span> <span class="st">&quot;</span><span class="va">$(</span><span class="ex">Rscript</span> <span class="at">-e</span> <span class="st">&#39;cat(mospiR::mospi_cli_path())&#39;</span><span class="va">)</span><span class="st">&quot;</span> ~/.local/bin/mospi</span>
+<span id="cb17-3"><a href="#cb17-3" tabindex="-1"></a><span class="ex">mospi</span> <span class="at">--version</span></span>
+<span id="cb17-4"><a href="#cb17-4" tabindex="-1"></a><span class="ex">mospi</span> <span class="at">--help</span></span></code></pre></div>
+</div>
+<div id="search-microdata-and-inspect-codebooks-no-api-key" class="section level3">
+<h3>Search microdata and inspect codebooks (no API key)</h3>
+<div class="sourceCode" id="cb18"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb18-1"><a href="#cb18-1" tabindex="-1"></a><span class="co"># Search the microdata catalog</span></span>
+<span id="cb18-2"><a href="#cb18-2" tabindex="-1"></a><span class="ex">mospi</span> datasets <span class="at">--query</span> PLFS</span>
+<span id="cb18-3"><a href="#cb18-3" tabindex="-1"></a><span class="ex">mospi</span> datasets <span class="at">--query</span> ASI <span class="at">--format</span> csv <span class="op">&gt;</span> asi_catalog.csv</span>
+<span id="cb18-4"><a href="#cb18-4" tabindex="-1"></a></span>
+<span id="cb18-5"><a href="#cb18-5" tabindex="-1"></a><span class="co"># Inspect study metadata</span></span>
+<span id="cb18-6"><a href="#cb18-6" tabindex="-1"></a><span class="ex">mospi</span> info DDI-IND-CSO-PLFS-2020-21</span>
+<span id="cb18-7"><a href="#cb18-7" tabindex="-1"></a></span>
+<span id="cb18-8"><a href="#cb18-8" tabindex="-1"></a><span class="co"># Inspect a DDI codebook and search variables (including category labels)</span></span>
+<span id="cb18-9"><a href="#cb18-9" tabindex="-1"></a><span class="ex">mospi</span> ddi DDI-IND-CSO-PLFS-2020-21 <span class="at">--save</span> plfs_2020_21.xml</span>
+<span id="cb18-10"><a href="#cb18-10" tabindex="-1"></a><span class="ex">mospi</span> vars plfs_2020_21.xml education <span class="at">--format</span> tsv</span>
+<span id="cb18-11"><a href="#cb18-11" tabindex="-1"></a><span class="ex">mospi</span> vars plfs_2020_21.xml urban <span class="at">--in-values</span> <span class="at">--format</span> json</span></code></pre></div>
+</div>
+<div id="download-verify-extract-and-convert-microdata-to-parquet-or-duckdb" class="section level3">
+<h3>Download, verify, extract, and convert microdata to Parquet or
+DuckDB</h3>
+<div class="sourceCode" id="cb19"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb19-1"><a href="#cb19-1" tabindex="-1"></a><span class="co"># Download only CSV archives and write an MD5 manifest</span></span>
+<span id="cb19-2"><a href="#cb19-2" tabindex="-1"></a><span class="ex">mospi</span> download DDI-IND-NSO-ASI-2020-21 data/asi <span class="at">--pattern</span> <span class="st">&#39;Csv\.zip$&#39;</span> <span class="at">--manifest</span></span>
+<span id="cb19-3"><a href="#cb19-3" tabindex="-1"></a></span>
+<span id="cb19-4"><a href="#cb19-4" tabindex="-1"></a><span class="co"># Verify checksums (exits with status 1 if any file is modified or missing)</span></span>
+<span id="cb19-5"><a href="#cb19-5" tabindex="-1"></a><span class="ex">mospi</span> manifest verify data/asi</span>
+<span id="cb19-6"><a href="#cb19-6" tabindex="-1"></a></span>
+<span id="cb19-7"><a href="#cb19-7" tabindex="-1"></a><span class="co"># Extract an archive safely</span></span>
+<span id="cb19-8"><a href="#cb19-8" tabindex="-1"></a><span class="ex">mospi</span> extract data/asi/ASI_DATA_2020_21_CSV.zip</span>
+<span id="cb19-9"><a href="#cb19-9" tabindex="-1"></a></span>
+<span id="cb19-10"><a href="#cb19-10" tabindex="-1"></a><span class="co"># Parse a fixed-width file, apply DDI labels, and export to Parquet or DuckDB</span></span>
+<span id="cb19-11"><a href="#cb19-11" tabindex="-1"></a><span class="ex">mospi</span> read data/plfs/HHRV.TXT <span class="at">--ddi</span> 206 <span class="at">--file</span> hhrv <span class="at">--label</span> <span class="at">--out</span> hhrv.parquet</span>
+<span id="cb19-12"><a href="#cb19-12" tabindex="-1"></a><span class="ex">mospi</span> read data/plfs/HHRV.TXT <span class="at">--ddi</span> 206 <span class="at">--file</span> hhrv <span class="at">--label</span> <span class="dt">\</span></span>
+<span id="cb19-13"><a href="#cb19-13" tabindex="-1"></a>  <span class="at">--out</span> mospi.duckdb <span class="at">--table</span> plfs_hhrv</span></code></pre></div>
+</div>
+<div id="query-esankhyiki-statistics-to-csv-parquet-or-duckdb-no-api-key" class="section level3">
+<h3>Query eSankhyiki statistics to CSV, Parquet, or DuckDB (no API
+key)</h3>
+<div class="sourceCode" id="cb20"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb20-1"><a href="#cb20-1" tabindex="-1"></a><span class="co"># Discover datasets, indicators, and valid filter codes</span></span>
+<span id="cb20-2"><a href="#cb20-2" tabindex="-1"></a><span class="ex">mospi</span> stats datasets <span class="at">--query</span> inflation</span>
+<span id="cb20-3"><a href="#cb20-3" tabindex="-1"></a><span class="ex">mospi</span> stats indicators PLFS</span>
+<span id="cb20-4"><a href="#cb20-4" tabindex="-1"></a><span class="ex">mospi</span> stats filters PLFS indicator_code=1 frequency_code=1</span>
+<span id="cb20-5"><a href="#cb20-5" tabindex="-1"></a></span>
+<span id="cb20-6"><a href="#cb20-6" tabindex="-1"></a><span class="co"># Fetch CPI and PLFS tables directly into Parquet or a shared DuckDB database</span></span>
+<span id="cb20-7"><a href="#cb20-7" tabindex="-1"></a><span class="ex">mospi</span> stats data CPI base_year=2012 series=Current year=2025 state_code=99 <span class="dt">\</span></span>
+<span id="cb20-8"><a href="#cb20-8" tabindex="-1"></a>  <span class="at">--all-pages</span> <span class="at">--out</span> cpi_2025.parquet</span>
+<span id="cb20-9"><a href="#cb20-9" tabindex="-1"></a></span>
+<span id="cb20-10"><a href="#cb20-10" tabindex="-1"></a><span class="ex">mospi</span> stats data CPI base_year=2012 series=Current year=2025 state_code=99 <span class="dt">\</span></span>
+<span id="cb20-11"><a href="#cb20-11" tabindex="-1"></a>  <span class="at">--out</span> mospi.duckdb <span class="at">--table</span> cpi_2025</span>
+<span id="cb20-12"><a href="#cb20-12" tabindex="-1"></a></span>
+<span id="cb20-13"><a href="#cb20-13" tabindex="-1"></a><span class="ex">mospi</span> stats data PLFS indicator_code=1 frequency_code=1 <span class="st">&quot;year=PLFS 2024&quot;</span> <span class="dt">\</span></span>
+<span id="cb20-14"><a href="#cb20-14" tabindex="-1"></a>  state_code=99 <span class="at">--all-pages</span> <span class="at">--out</span> mospi.duckdb <span class="at">--table</span> plfs_2024</span>
+<span id="cb20-15"><a href="#cb20-15" tabindex="-1"></a></span>
+<span id="cb20-16"><a href="#cb20-16" tabindex="-1"></a><span class="co"># Append another year into an existing DuckDB table</span></span>
+<span id="cb20-17"><a href="#cb20-17" tabindex="-1"></a><span class="ex">mospi</span> stats data PLFS indicator_code=1 frequency_code=1 <span class="st">&quot;year=PLFS 2025&quot;</span> <span class="dt">\</span></span>
+<span id="cb20-18"><a href="#cb20-18" tabindex="-1"></a>  state_code=99 <span class="at">--all-pages</span> <span class="at">--out</span> mospi.duckdb <span class="at">--table</span> plfs_2024 <span class="at">--append</span></span></code></pre></div>
+<p>You can also invoke the bundled CLI script directly on the offline
+sample shipped with the package:</p>
+<div class="sourceCode" id="cb21"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" tabindex="-1"></a>xml_path <span class="ot">&lt;-</span> <span class="fu">system.file</span>(<span class="st">&quot;extdata&quot;</span>, <span class="st">&quot;sample-ddi.xml&quot;</span>, <span class="at">package =</span> <span class="st">&quot;mospiR&quot;</span>)</span>
+<span id="cb21-2"><a href="#cb21-2" tabindex="-1"></a>txt_path <span class="ot">&lt;-</span> <span class="fu">system.file</span>(<span class="st">&quot;extdata&quot;</span>, <span class="st">&quot;sample-microdata.txt&quot;</span>, <span class="at">package =</span> <span class="st">&quot;mospiR&quot;</span>)</span>
+<span id="cb21-3"><a href="#cb21-3" tabindex="-1"></a>out_csv <span class="ot">&lt;-</span> <span class="fu">tempfile</span>(<span class="at">fileext =</span> <span class="st">&quot;.csv&quot;</span>)</span>
+<span id="cb21-4"><a href="#cb21-4" tabindex="-1"></a></span>
+<span id="cb21-5"><a href="#cb21-5" tabindex="-1"></a>status <span class="ot">&lt;-</span> <span class="fu">system2</span>(</span>
+<span id="cb21-6"><a href="#cb21-6" tabindex="-1"></a>  <span class="fu">mospi_cli_path</span>(),</span>
+<span id="cb21-7"><a href="#cb21-7" tabindex="-1"></a>  <span class="fu">c</span>(</span>
+<span id="cb21-8"><a href="#cb21-8" tabindex="-1"></a>    <span class="st">&quot;read&quot;</span>, txt_path, <span class="st">&quot;--ddi&quot;</span>, xml_path,</span>
+<span id="cb21-9"><a href="#cb21-9" tabindex="-1"></a>    <span class="st">&quot;--file&quot;</span>, <span class="st">&quot;households&quot;</span>, <span class="st">&quot;--apply-decimals&quot;</span>, <span class="st">&quot;--label&quot;</span>, <span class="st">&quot;--out&quot;</span>, out_csv</span>
+<span id="cb21-10"><a href="#cb21-10" tabindex="-1"></a>  )</span>
+<span id="cb21-11"><a href="#cb21-11" tabindex="-1"></a>)</span>
+<span id="cb21-12"><a href="#cb21-12" tabindex="-1"></a>status</span>
+<span id="cb21-13"><a href="#cb21-13" tabindex="-1"></a><span class="co">#&gt; [1] 0</span></span>
+<span id="cb21-14"><a href="#cb21-14" tabindex="-1"></a><span class="fu">read.csv</span>(out_csv)</span>
+<span id="cb21-15"><a href="#cb21-15" tabindex="-1"></a><span class="co">#&gt;    state_code sector hh_size   mpce</span></span>
+<span id="cb21-16"><a href="#cb21-16" tabindex="-1"></a><span class="co">#&gt; 1       Delhi  Rural       4 125.50</span></span>
+<span id="cb21-17"><a href="#cb21-17" tabindex="-1"></a><span class="co">#&gt; 2 Maharashtra  Urban       6 240.75</span></span>
+<span id="cb21-18"><a href="#cb21-18" tabindex="-1"></a><span class="co">#&gt; 3       Delhi      9       2  85.25</span></span>
+<span id="cb21-19"><a href="#cb21-19" tabindex="-1"></a><span class="co">#&gt; 4 Maharashtra   &lt;NA&gt;       3     NA</span></span>
+<span id="cb21-20"><a href="#cb21-20" tabindex="-1"></a><span class="fu">unlink</span>(out_csv)</span></code></pre></div>
+</div>
+</div>
+<div id="further-reading" class="section level2">
+<h2>Further reading</h2>
+<ul>
+<li><a href="https://mospir.saketlab.org/articles/cli.html">Use mospiR
+from the command line (CLI)</a> — <code>install_cli()</code>, acronym
+search (<code>mospi search NHTS</code>), live Parquet/DuckDB streaming,
+and tab completion.</li>
+<li><a href="https://mospir.saketlab.org/articles/esankhyiki.html">Query
+Indian macro and social statistics from eSankhyiki</a> — key-free CPI,
+PLFS, HCES, and NAS tables.</li>
+<li><a href="https://mospir.saketlab.org/articles/hces-mpce.html">Reproduce a
+published HCES estimate</a> — end-to-end MPCE estimation verified
+against NSS Report No. 523.</li>
+</ul>
 </div>
 
 

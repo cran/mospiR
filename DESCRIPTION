@@ -1,31 +1,35 @@
 Package: mospiR
 Type: Package
-Title: Client for the 'MoSPI' Microdata Portal
-Version: 0.1.0
+Title: Client for India's 'MoSPI' Microdata and 'eSankhyiki' Portals
+Version: 0.2.0
 Authors@R: 
     person("Saket", "Choudhary", , "saketc@iitb.ac.in", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0001-5202-7633"))
-Description: Download unit-level survey microdata from the Ministry of
-    Statistics and Programme Implementation ('MoSPI', Government of India)
-    Microdata Portal <https://microdata.gov.in>. Provides functions to list
-    datasets, list files within a dataset, and download individual files or
-    entire datasets through the portal's 'NADA' API.
+Description: Download and prepare unit-level survey microdata from the Ministry
+    of Statistics and Programme Implementation ('MoSPI', Government of India)
+    Microdata Portal <https://microdata.gov.in> and query aggregate official
+    statistics from the 'eSankhyiki' portal <https://esankhyiki.mospi.gov.in>.
+    Provides functions to search and list datasets, inspect study metadata,
+    list and download files. Fetch macroeconomic and social indicators via the
+    public 'MoSPI' 'MCP' endpoint, and run all operations from a command-line
+    interface.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Language: en-US
 Depends: R (>= 4.1.0)
-Imports: httr2 (>= 1.0.0)
-Suggests: testthat (>= 3.0.0), knitr, rmarkdown
+Imports: cli (>= 3.1.0), httr2 (>= 1.0.4), jsonlite, tools, utils
+Suggests: archive, arrow, DBI, duckdb, knitr, nanoparquet, readxl,
+        rmarkdown, testthat (>= 3.2.0), withr, xml2
 VignetteBuilder: knitr
 Config/testthat/edition: 3
 Config/Needs/website: pkgdown
 URL: https://mospir.saketlab.org, https://github.com/saketkc/mospiR
 BugReports: https://github.com/saketkc/mospiR/issues
-Config/roxygen2/version: 8.1.0
+Config/roxygen2/version: 8.1.2
 NeedsCompilation: no
-Packaged: 2026-10-16 21:20:25 UTC; mcclintock
+Packaged: 2026-12-16 15:23:50 UTC; mcclintock
 Author: Saket Choudhary [aut, cre] (ORCID:
     <https://orcid.org/0000-0001-5202-7633>)
 Maintainer: Saket Choudhary <saketc@iitb.ac.in>
 Repository: CRAN
-Date/Publication: 2026-10-27 17:10:02 UTC
+Date/Publication: 2026-12-16 16:00:02 UTC

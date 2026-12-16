@@ -4,22 +4,43 @@
 \alias{download_dataset}
 \title{Download all files for a dataset}
 \usage{
-download_dataset(dataset_id, folder_path, api_key, overwrite = FALSE)
+download_dataset(
+  dataset_id,
+  folder_path,
+  api_key = NULL,
+  overwrite = FALSE,
+  pattern = NULL,
+  manifest = FALSE,
+  progress = TRUE
+)
 }
 \arguments{
-\item{dataset_id}{Dataset `idno`.}
+\item{dataset_id}{Dataset \code{idno} or numeric portal \code{id}.}
 
 \item{folder_path}{Destination directory. The function makes the directory
 if it does not exist.}
 
-\item{api_key}{MoSPI API key.}
+\item{api_key}{MoSPI API key. If \code{NULL} (default), read from \code{MOSPI_KEY}
+(or \code{MOSPI_API_KEY}) via \code{\link[=mospi_api_key]{mospi_api_key()}}.}
 
-\item{overwrite}{If `FALSE` (default), the function does not download the
-files that are already in `folder_path`.}
+\item{overwrite}{If \code{FALSE} (default), the function does not download the
+files that are already in \code{folder_path}.}
+
+\item{pattern}{Optional regular expression to select file names to download
+(for example \code{"Csv\\\\\\\\.zip$"}). Upper case and lower case letters are
+equal.}
+
+\item{manifest}{If \code{TRUE}, record downloaded files in \code{mospi-manifest.csv}
+inside \code{folder_path}. You can also pass a custom manifest file name or
+path. Default is \code{FALSE}.}
+
+\item{progress}{If \code{TRUE} (default), display a live download progress bar
+for each file in interactive R sessions and terminal CLI runs. Set \code{FALSE}
+(or \code{options(mospiR.progress = FALSE)}) to disable.}
 }
 \value{
 A character vector of the paths of the saved files, as an
-  invisible value.
+invisible value.
 }
 \description{
 Download all files for a dataset
@@ -28,9 +49,7 @@ Download all files for a dataset
 \dontshow{if (nzchar(Sys.getenv("MOSPI_KEY"))) withAutoprint(\{ # examplesIf}
 \donttest{
 # This dataset is approximately 270 MB.
-paths <- download_dataset(
-  "DDI-IND-NSO-ASI-2020-21", tempdir(), Sys.getenv("MOSPI_KEY")
-)
+paths <- download_dataset("DDI-IND-NSO-ASI-2020-21", tempdir())
 }
 \dontshow{\}) # examplesIf}
 }

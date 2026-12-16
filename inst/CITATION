@@ -1,0 +1,8 @@
+bibentry(
+  bibtype  = "Manual",
+  title    = "mospiR: Client for India's MoSPI Microdata and eSankhyiki Portals",
+  author   = person("Saket", "Choudhary", comment = c(ORCID = "0000-0001-5202-7633")),
+  year     = "2026",
+  note     = paste("R package version", meta$Version),
+  url      = "https://mospir.saketlab.org"
+)

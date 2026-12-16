@@ -4,25 +4,46 @@
 \alias{download_file}
 \title{Download a single file from a dataset}
 \usage{
-download_file(dataset_id, file_name, folder_path, api_key, .files_cache = NULL)
+download_file(
+  dataset_id,
+  file_name,
+  folder_path,
+  api_key = NULL,
+  .files_cache = NULL,
+  overwrite = FALSE,
+  manifest = FALSE,
+  progress = TRUE
+)
 }
 \arguments{
-\item{dataset_id}{Dataset `idno`.}
+\item{dataset_id}{Dataset \code{idno} or numeric portal \code{id}.}
 
-\item{file_name}{File name from the `name` column of [list_files()].}
+\item{file_name}{File name from the \code{name} column of \code{\link[=list_files]{list_files()}}.}
 
 \item{folder_path}{Destination directory. The function makes the directory
 if it does not exist.}
 
-\item{api_key}{MoSPI API key.}
+\item{api_key}{MoSPI API key. If \code{NULL} (default), read from \code{MOSPI_KEY}
+(or \code{MOSPI_API_KEY}) via \code{\link[=mospi_api_key]{mospi_api_key()}}.}
 
-\item{.files_cache}{A file list from [list_files()]. If `NULL` (default),
+\item{.files_cache}{A file list from \code{\link[=list_files]{list_files()}}. If \code{NULL} (default),
 the function gets the file list from the portal. Use this argument when
 you download many files from one dataset. This prevents more API requests.}
+
+\item{overwrite}{If \code{FALSE} (default), skip the download when a non-empty
+file already exists in \code{folder_path}.}
+
+\item{manifest}{If \code{TRUE}, record the downloaded file in
+\code{mospi-manifest.csv} inside \code{folder_path}. You can also pass a custom
+manifest file name or path. Default is \code{FALSE}.}
+
+\item{progress}{If \code{TRUE} (default), display a live download progress bar
+in interactive R sessions and terminal CLI runs. Set \code{FALSE} (or
+\code{options(mospiR.progress = FALSE)}) to disable.}
 }
 \value{
-The path of the saved file, as an invisible value. `NULL` if the
-  download is not successful.
+The path of the saved file, as an invisible value. \code{NULL} if the
+download is not successful.
 }
 \description{
 Download a single file from a dataset
@@ -31,7 +52,7 @@ Download a single file from a dataset
 \dontshow{if (nzchar(Sys.getenv("MOSPI_KEY"))) withAutoprint(\{ # examplesIf}
 path <- download_file(
   "DDI-IND-NSO-ASI-2020-21", "DDI-IND-NSO-ASI-2020-21.xml",
-  tempdir(), Sys.getenv("MOSPI_KEY")
+  tempdir()
 )
 \dontshow{\}) # examplesIf}
 }
